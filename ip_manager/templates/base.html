@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}IT 設備管理系統{% endblock %}</title>
+  <script>
+    (() => {
+      const defaults = { fontSize: 'standard', fontFamily: 'kai', theme: 'dark' };
+      try {
+        const saved = JSON.parse(localStorage.getItem('it-equipment-manager.ui-preferences.v1') || '{}');
+        document.documentElement.dataset.fontSize = ['small', 'standard', 'large', 'xlarge'].includes(saved.fontSize) ? saved.fontSize : defaults.fontSize;
+        document.documentElement.dataset.fontFamily = ['system', 'kai', 'ming', 'times'].includes(saved.fontFamily) ? saved.fontFamily : defaults.fontFamily;
+        document.documentElement.dataset.theme = ['dark', 'light', 'contrast'].includes(saved.theme) ? saved.theme : defaults.theme;
+      } catch (_error) {
+        Object.assign(document.documentElement.dataset, defaults);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">IT</span><span><b>設備管理系統</b><small>內部資訊室工具</small></span></a>
+      <nav>
+        <div class="nav-label">主要功能</div>
+        <a class="nav-link" href="{{ url_for('main.dashboard') }}">▦ <span>系統總覽</span></a>
+        <a class="nav-link" href="{{ url_for('devices.list_devices') }}">▤ <span>設備清單</span></a>
+        <a class="nav-link" href="{{ url_for('devices.ip_resources') }}">◎ <span>IP 資源</span></a>
+        <a class="nav-link" href="{{ url_for('import_export.import_devices') }}">⇩ <span>Excel 作業</span></a>
+        {% if current_user and current_user['role'] == 'admin' %}
+          <div class="nav-label">管理功能</div>
+          <a class="nav-link" href="{{ url_for('admin.accounts') }}">♙ <span>帳號管理</span></a>
+          <a class="nav-link" href="{{ url_for('admin.device_types') }}">◈ <span>設備類型</span></a>
+          <a class="nav-link" href="{{ url_for('admin.audit') }}">◌ <span>操作日誌</span></a>
+        {% endif %}
+      </nav>
+      {% if current_user %}
+        <div class="sidebar-user"><span class="avatar">{{ current_user['display_name'][:1] }}</span><div><b>{{ current_user['display_name'] }}</b><small>{{ '管理員' if current_user['role'] == 'admin' else '一般使用者' }}</small></div></div>
+      {% endif %}
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><span class="eyebrow">INTERNAL LAN / HTTP</span><h1>{% block heading %}系統總覽{% endblock %}</h1></div>
+        {% if current_user %}
+          <div class="top-actions"><button class="button ghost" id="ui-preferences-open" type="button" aria-haspopup="dialog">介面設定</button><a class="quiet-link" href="{{ url_for('auth.change_password') }}">修改密碼</a><form method="post" action="{{ url_for('auth.logout') }}"><button class="button ghost" type="submit">登出</button></form></div>
+        {% endif %}
+      </header>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% if current_user %}
+    <div class="preferences-overlay" id="ui-preferences-overlay" hidden>
+      <section class="preferences-dialog" role="dialog" aria-modal="true" aria-labelledby="ui-preferences-title">
+        <div class="preferences-heading"><div><span class="eyebrow">DISPLAY PREFERENCES</span><h2 id="ui-preferences-title">介面偏好設定</h2></div><button class="preferences-close" id="ui-preferences-close" type="button" aria-label="關閉介面設定">×</button></div>
+        <form id="ui-preferences-form">
+          <fieldset class="preferences-fieldset"><legend>字體大小</legend><div class="choice-grid four"><label><input type="radio" name="fontSize" value="small"><span>小</span></label><label><input type="radio" name="fontSize" value="standard"><span>標準</span></label><label><input type="radio" name="fontSize" value="large"><span>大</span></label><label><input type="radio" name="fontSize" value="xlarge"><span>特大</span></label></div></fieldset>
+          <div class="form-row"><label for="ui-font-family">內容字體</label><select id="ui-font-family" name="fontFamily"><option value="system">系統預設</option><option value="kai">標楷體</option><option value="ming">新細明體</option><option value="times">Times New Roman</option></select><small class="field-help">若使用端未安裝所選字體，瀏覽器會自動使用備援字體。</small></div>
+          <fieldset class="preferences-fieldset"><legend>預設配色</legend><div class="theme-choice-grid"><label><input type="radio" name="theme" value="dark"><span class="theme-preview dark"><i></i><b>深色藍綠</b><small>目前預設</small></span></label><label><input type="radio" name="theme" value="light"><span class="theme-preview light"><i></i><b>淺色藍灰</b><small>明亮環境</small></span></label><label><input type="radio" name="theme" value="contrast"><span class="theme-preview contrast"><i></i><b>高對比</b><small>強化辨識</small></span></label></div></fieldset>
+          <div class="preferences-actions"><button class="button ghost" id="ui-preferences-reset" type="button">恢復預設值</button><div><button class="button ghost" id="ui-preferences-cancel" type="button">取消</button><button class="button primary" type="submit">套用設定</button></div></div>
+        </form>
+      </section>
+    </div>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

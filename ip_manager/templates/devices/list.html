@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}設備清單｜IT 設備管理系統{% endblock %}
+{% block heading %}設備清單{% endblock %}
+{% block content %}
+{% set is_admin = current_user['role'] == 'admin' %}
+<section class="page-intro">
+  <div>
+    <span class="eyebrow">DEVICE INVENTORY</span>
+    <h2>查詢設備資料</h2>
+    <p>點選欄位標題即可排序；IP 依實際數值順序排列，電腦名稱可空白但有填寫時必須唯一。</p>
+  </div>
+  <div class="button-row">
+    <a class="button secondary" href="{{ url_for('import_export.export_devices', scope='filtered', **filters) }}">匯出目前結果</a>
+    {% if is_admin %}<a class="button primary" href="{{ url_for('devices.new_device') }}">＋ 新增設備</a>{% endif %}
+  </div>
+</section>
+
+<form class="panel-card filter-card" method="get">
+  <input type="hidden" name="sort" value="{{ filters.sort }}">
+  <input type="hidden" name="direction" value="{{ filters.direction }}">
+  <input type="hidden" name="per_page" value="{{ pagination.per_page }}">
+  <div class="filter-grid">
+    <div class="form-row"><label for="filter-ip">IP</label><input id="filter-ip" name="ip" value="{{ filters.ip }}" placeholder="192.168.10."></div>
+    <div class="form-row"><label for="filter-computer-name">電腦名稱</label><input id="filter-computer-name" name="computer_name" value="{{ filters.computer_name }}"></div>
+    <div class="form-row"><label for="filter-user-name">使用人</label><input id="filter-user-name" name="user_name" value="{{ filters.user_name }}"></div>
+    <div class="form-row"><label for="filter-department">單位部門</label><input id="filter-department" name="department" value="{{ filters.department }}"></div>
+    <div class="form-row"><label for="filter-device-type">設備類型</label><select id="filter-device-type" name="device_type"><option value="">全部</option>{% for item in device_types %}<option value="{{ item }}" {% if filters.device_type == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="filter-model">設備型號</label><input id="filter-model" name="model" value="{{ filters.model }}"></div>
+  </div>
+  <div class="filter-actions"><button class="button primary" type="submit">查詢</button><a class="quiet-link" href="{{ url_for('devices.list_devices') }}">清除條件</a></div>
+</form>
+
+<div class="panel-card table-card">
+  <div class="table-meta inventory-toolbar">
+    <div class="inventory-count">
+      <b>共 {{ pagination.total }} 筆資料</b>
+      <span>目前顯示第 {{ pagination.start }}–{{ pagination.end }} 筆</span>
+    </div>
+    <div class="inventory-tools">
+      <form class="per-page-form" method="get">
+        {% for key, value in search_args.items() %}{% if value %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        <input type="hidden" name="sort" value="{{ filters.sort }}">
+        <input type="hidden" name="direction" value="{{ filters.direction }}">
+        <label for="per-page">每頁顯示</label>
+        <select id="per-page" name="per_page" data-auto-submit>
+          {% for option in per_page_options %}<option value="{{ option }}" {% if pagination.per_page == option %}selected{% endif %}>{{ option }} 筆</option>{% endfor %}
+        </select>
+        <button class="button ghost compact" type="submit">套用</button>
+      </form>
+      <span class="sort-hint">↕ 點擊欄位標題排序</span>
+      {% if is_admin %}
+      <form id="bulk-delete-form" class="bulk-delete-form" method="post" action="{{ url_for('devices.bulk_remove_devices') }}" data-bulk-delete-form data-bulk-confirm="確定永久刪除已選取的 {count} 筆設備嗎？此動作無法復原。">
+        {% for key, value in list_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <input type="hidden" name="page" value="{{ pagination.page }}">
+        <button class="button danger" type="submit" data-bulk-delete-button disabled>刪除已選（<span data-selected-count>0</span>）</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-scroll">
+    <table class="inventory-table">
+      <thead>
+        <tr>
+          {% if is_admin %}<th class="selection-column"><input type="checkbox" data-select-page aria-label="選取本頁全部設備"></th>{% endif %}
+          {% for key, label in [('ip','IP'),('computer_name','電腦名稱'),('user_name','使用人'),('os','作業系統'),('department','單位部門'),('floor','樓層'),('device_type','設備類型'),('model','設備型號')] %}
+          <th><a href="{{ sort_urls[key] }}" class="sort-link {% if filters.sort == key %}selected{% endif %}">{{ label }} <span>{{ '↓' if filters.sort == key and filters.direction == 'desc' else '↑' if filters.sort == key else '↕' }}</span></a></th>
+          {% endfor %}
+          {% if is_admin %}<th>操作</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for device in devices %}
+        <tr>
+          {% if is_admin %}<td class="selection-column"><input class="row-select" type="checkbox" name="device_ids" value="{{ device.id }}" form="bulk-delete-form" data-device-select aria-label="選取 IP {{ device.ip }}"></td>{% endif %}
+          <td><span class="ip-label">{{ device.ip }}</span></td>
+          <td>{{ device.computer_name or '—' }}</td>
+          <td>{{ device.user_name or '—' }}</td>
+          <td>{{ device.os or '—' }}</td>
+          <td>{{ device.department or '—' }}</td>
+          <td>{{ device.floor or '—' }}</td>
+          <td><span class="type-pill">{{ device.device_type }}</span></td>
+          <td>{{ device.model or '—' }}</td>
+          {% if is_admin %}<td><div class="row-actions"><a href="{{ url_for('devices.edit_device', device_id=device.id) }}">編輯</a><form method="post" action="{{ url_for('devices.remove_device', device_id=device.id) }}" data-confirm="確定要永久刪除這筆設備資料嗎？"><button type="submit" class="danger-link">刪除</button></form></div></td>{% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ 10 if is_admin else 8 }}" class="empty-cell">目前沒有符合條件的設備資料。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination-wrap">
+    <span>第 {{ pagination.page }} / {{ pagination.total_pages }} 頁</span>
+    <nav class="pagination" aria-label="設備清單分頁">
+      {% if pagination.has_previous %}<a class="page-link" href="{{ pagination.previous_url }}">上一頁</a>{% else %}<span class="page-link disabled">上一頁</span>{% endif %}
+      {% for page_link in pagination.links %}
+        {% if page_link is none %}<span class="page-ellipsis">…</span>
+        {% elif page_link.number == pagination.page %}<span class="page-link current" aria-current="page">{{ page_link.number }}</span>
+        {% else %}<a class="page-link" href="{{ page_link.url }}">{{ page_link.number }}</a>{% endif %}
+      {% endfor %}
+      {% if pagination.has_next %}<a class="page-link" href="{{ pagination.next_url }}">下一頁</a>{% else %}<span class="page-link disabled">下一頁</span>{% endif %}
+    </nav>
+  </div>
+</div>
+{% endblock %}
